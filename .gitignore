@@ -1,5 +1,9 @@
 # Virtual Environment
-ddi_env/
+ddi_env/lib
+ddi_env/Include
+ddi_env/Scripts
+ddi_env/__pycache__
+ddi_env/*.cfg
 venv/
 ENV/
 env/
@@ -34,6 +38,8 @@ dataset/
 *.pkl
 *.pickle
 *.csv
+!ddi_env/*.py
+!ddi_env/*.ipynb
 !mapping/missing_smiles.csv
 
 # Logs
