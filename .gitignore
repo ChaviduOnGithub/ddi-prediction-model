@@ -1,0 +1,59 @@
+# Virtual Environment
+ddi_env/
+venv/
+ENV/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Data and Models
+dataset/
+*.pt
+*.pth
+*.pkl
+*.pickle
+*.csv
+!mapping/missing_smiles.csv
+
+# Logs
+*.log
+logs/
+
+# Environment files
+.env
+.env.local
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+
+# Large files
+*.zip
+*.tar.gz
+*.tar
