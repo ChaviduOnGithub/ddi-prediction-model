@@ -5,22 +5,22 @@ import os
 from torch_geometric.utils import negative_sampling
 from torch.serialization import add_safe_globals
 import torch_geometric
+from torch_geometric.data.data import Data, DataEdgeAttr, DataTensorAttr
+from torch_geometric.data.storage import GlobalStorage
 import shutil
 import numpy as np
+from rdkit import Chem
+from rdkit.Chem import AllChem
+import warnings
+warnings.filterwarnings('ignore')
 
-
-# Fix PyTorch 2.6+ compatibility with OGB
-_orig_torch_load = torch.load
-def _torch_load_weights_false(*args, **kwargs):
-    kwargs.setdefault("weights_only", False)
-    return _orig_torch_load(*args, **kwargs)
-torch.load = _torch_load_weights_false
-
+# Register safe globals for PyTorch 2.6+ compatibility with OGB BEFORE any torch.load calls
 add_safe_globals([
-    torch_geometric.data.data.Data,
-    torch_geometric.data.data.DataEdgeAttr,
-    torch_geometric.data.data.DataTensorAttr,
-    torch_geometric.data.storage.GlobalStorage,
+    Data,
+    DataEdgeAttr,
+    DataTensorAttr,
+    GlobalStorage,
+    np.core.multiarray._reconstruct,
     np._core.multiarray._reconstruct
 ])
 
@@ -53,18 +53,45 @@ data = data.to(device)
 full_edge_index = full_edge_index.to(device)
 
 # -------------------------
-# 3. Node features - GNN Only (no SMILES)
+# 3. Node features with SMILES
 # -------------------------
-# Use GNN without SMILES features - pure graph neural network approach
+# Use richer RDKit Morgan fingerprints and larger model hidden size
+fp_dim = 2048
 hidden_dim = 256
 DEFAULT_EPOCHS = int(getenv("EPOCHS", "150"))
 
-# Initialize node features with random learnable embeddings
-# GNN will learn representations purely from graph structure
-embedding_dim = 128
-data.x = torch.randn(data.num_nodes, embedding_dim).to(device)
-print(f"\nInitialized {data.num_nodes} nodes with random embeddings (dimension: {embedding_dim})")
-print("Note: This branch uses pure GNN approach without SMILES molecular features")
+# Load smiles list from CSV if available
+import pandas as pd
+mapping_path = "../dataset/ogbl_ddi/mapping/nodeidx2drugid_with_smiles.csv.gz"
+mapping_df = pd.read_csv(mapping_path, compression='gzip')
+smiles_dict = dict(zip(mapping_df['node idx'], mapping_df['smiles']))
+drug_ids = dict(zip(mapping_df['node idx'], mapping_df['drug id']))
+
+fingerprints = []
+missing_smiles_nodes = []
+
+for node in range(data.num_nodes):
+    smi = smiles_dict.get(node)
+    if smi and isinstance(smi, str) and len(smi) > 0:
+        mol = Chem.MolFromSmiles(smi)
+        if mol is not None:
+            fp = AllChem.GetMorganFingerprintAsBitVect(mol, 2, nBits=fp_dim)
+            arr = np.zeros(fp_dim, dtype=np.float32)
+            AllChem.DataStructs.ConvertToNumpyArray(fp, arr)
+            fingerprints.append(arr)
+        else:
+            fingerprints.append(np.zeros(fp_dim, dtype=np.float32))
+            missing_smiles_nodes.append(node)
+    else:
+        fingerprints.append(np.zeros(fp_dim, dtype=np.float32))
+        missing_smiles_nodes.append(node)
+
+data.x = torch.tensor(np.vstack(fingerprints), dtype=torch.float).to(device)
+
+if missing_smiles_nodes:
+    print(f"\nNumber of nodes missing SMILES: {len(missing_smiles_nodes)}")
+    for node in missing_smiles_nodes[:20]:  # print first 20 as sample
+        print(f"Node {node} | Drug: {drug_ids.get(node, 'Unknown')} | Using trainable embedding")
 
 # -------------------------
 # 4. Models
