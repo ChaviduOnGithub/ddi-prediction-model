@@ -33,6 +33,8 @@ build/
 
 # Data and Models
 dataset/
+artifacts/
+artifacts_latest/
 *.pt
 *.pth
 *.pkl
@@ -40,6 +42,8 @@ dataset/
 *.csv
 !ddi_env/*.py
 !ddi_env/*.ipynb
+!app/*.py
+!app/*.ipynb
 !mapping/missing_smiles.csv
 
 # Logs
